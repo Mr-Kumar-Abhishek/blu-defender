@@ -10,7 +10,9 @@
 4. **All-Attacks Threat Matrix**: Searchable offline catalog of 17 Bluetooth attack classes & CVEs.
 5. **OS Hardening & Incident Reports**: Platform checklists & configs (`Linux BlueZ`, `Android`, `iOS`, `macOS`, `Windows`), 0–100 Posture Score, and JSON/Markdown report export.
 
-## Local Run
+## Local Run & Live Deployment
+
+- **GitHub Pages:** `https://mr-kumar-abhishek.github.io/blu-defender/`
 
 Serve `public/` over localhost (required for Service Worker & Web Bluetooth):
 

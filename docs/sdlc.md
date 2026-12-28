@@ -11,6 +11,6 @@
 4. **Phase 4 — Security Hardening & Static Verification:**
    - Enforced strict Content Security Policy (`default-src 'self'`), zero external `http://`/`https://` resources, and safe DOM rendering (`textContent`, no `innerHTML` injection sinks).
 5. **Phase 5 — CI/CD & Private Release Management:**
-   - Automated Node 24 verification via GitHub Actions (`.github/workflows/ci.yml`) with SSH-signed commits on `main`.
+   - Automated Node 24 verification via GitHub Actions (`.github/workflows/ci.yml`) and GitHub Pages delivery (`.github/workflows/pages.yml`) with SSH-signed commits on `main`.
 6. **Phase 6 — Maintenance, CVE Feed Updates & Incident Response:**
    - Modular `public/core/threat-db.mjs` enables rapid addition of new Bluetooth CVEs and signatures alongside JSON/Markdown incident report exports.
