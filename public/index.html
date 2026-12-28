@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self';">
+  <meta name="theme-color" content="#0b1220">
+  <title>Blu-Defender — Bluetooth Attack Defense PWA</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icon.svg" alt="Blu-Defender Shield" width="36" height="36">
+      <div>
+        <h1>Blu-Defender</h1>
+        <p class="subtitle">Zero-CDN Offline Bluetooth Classic &amp; BLE Defense Console</p>
+      </div>
+    </div>
+    <div class="posture-pill" id="posture-pill">
+      <span>Posture:</span>
+      <strong id="posture-score">--/100 (--)</strong>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Blu-Defender Sections">
+    <button class="tab active" data-tab="shield" role="tab" aria-selected="true">Live Shield</button>
+    <button class="tab" data-tab="forensics" role="tab" aria-selected="false">HCI Forensics</button>
+    <button class="tab" data-tab="matrix" role="tab" aria-selected="false">Threat Matrix</button>
+    <button class="tab" data-tab="hardening" role="tab" aria-selected="false">OS Hardening</button>
+    <button class="tab" data-tab="reports" role="tab" aria-selected="false">Incident Reports</button>
+  </nav>
+
+  <main class="container">
+    <section class="panel active" id="panel-shield" role="tabpanel">
+      <div class="banner">
+        <strong>Sandbox &amp; Defense Scope:</strong> Runs 100% locally in your browser with zero external requests.
+        Use <em>GATT Inspector</em> &amp; <em>LE Scan</em> for live BLE devices, and <em>HCI Forensics</em> (<code>btsnoop_hci.log</code>) for full BR/EDR + BLE stack-level attack detection.
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <h2>Web Bluetooth Live Controls</h2>
+          <p class="muted" id="web-bt-status">Checking Web Bluetooth capabilities...</p>
+          <div class="btn-row">
+            <button id="btn-gatt-audit" class="btn primary">Inspect GATT Peripheral</button>
+            <button id="btn-le-scan" class="btn">Start BLE Sentinel Scan</button>
+            <button id="btn-clear-alerts" class="btn danger">Clear Alerts</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Offline Attack Simulator</h2>
+          <p class="muted">Test detection rules without attack hardware:</p>
+          <div class="btn-row">
+            <button class="btn sim-btn" data-sim="sour-apple">Sour Apple Spam</button>
+            <button class="btn sim-btn" data-sim="swift-pair">Swift Pair Flood</button>
+            <button class="btn sim-btn" data-sim="fast-pair">Fast Pair Flood</button>
+            <button class="btn sim-btn" data-sim="airtag-stalker">AirTag Tracker</button>
+            <button class="btn sim-btn" data-sim="gatt-unauth-hid">Rogue GATT HID</button>
+          </div>
+        </article>
+      </div>
+
+      <article class="card">
+        <h2>Live Alert Feed (<span id="alert-count">0</span>)</h2>
+        <div id="alert-feed" class="feed empty">No alerts detected yet. Run a scan, GATT audit, or simulation.</div>
+      </article>
+    </section>
+
+    <section class="panel" id="panel-forensics" role="tabpanel">
+      <article class="card">
+        <h2>Offline <code>btsnoop_hci.log</code> Binary Analyzer</h2>
+        <p class="muted">Detects KNOB (CVE-2019-9506), Unauthenticated HID Injection (CVE-2023-45866), HCI/LMP floods, and unencrypted links.</p>
+        <div class="dropzone" id="btsnoop-dropzone">
+          <input type="file" id="btsnoop-file" accept=".log,.cfa,.bin,*/*">
+          <label for="btsnoop-file">Select or drop a <code>btsnoop_hci.log</code> capture</label>
+        </div>
+        <div class="btn-row">
+          <button class="btn sample-hci-btn" data-sample="knob">Sample: KNOB Attack</button>
+          <button class="btn sample-hci-btn" data-sample="hid-injection">Sample: HID Injection</button>
+          <button class="btn sample-hci-btn" data-sample="hci-flood">Sample: HCI Flood</button>
+          <button class="btn sample-hci-btn" data-sample="clean">Sample: Clean Capture</button>
+        </div>
+        <div id="hci-summary" class="muted"></div>
+        <div id="hci-findings" class="feed"></div>
+      </article>
+    </section>
+
+    <section class="panel" id="panel-matrix" role="tabpanel">
+      <article class="card">
+        <h2>All-Bluetooth Attack Matrix</h2>
+        <div class="filters">
+          <input type="search" id="threat-search" placeholder="Search CVE, attack name, or indicator...">
+          <select id="threat-category">
+            <option value="all">All Categories</option>
+            <option value="crypto-downgrade">Crypto &amp; Pairing Downgrade</option>
+            <option value="stack-rce">Stack RCE &amp; SoC Crashes</option>
+            <option value="hid-injection">HID Keystroke Injection</option>
+            <option value="ble-spam-dos">BLE Spam &amp; DoS</option>
+            <option value="tracking-surveillance">Trackers &amp; Surveillance</option>
+          </select>
+          <select id="threat-severity">
+            <option value="all">All Severities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+          </select>
+        </div>
+        <div id="threat-list" class="threat-grid"></div>
+      </article>
+    </section>
+
+    <section class="panel" id="panel-hardening" role="tabpanel">
+      <article class="card">
+        <h2>OS Hardening Checklist &amp; Config Generator</h2>
+        <div class="filters">
+          <label for="platform-select">Target Platform:</label>
+          <select id="platform-select">
+            <option value="linux">Linux (BlueZ 5.x)</option>
+            <option value="android">Android (12–15+)</option>
+            <option value="ios">iOS / iPadOS</option>
+            <option value="macos">macOS</option>
+            <option value="windows">Windows 11 / 10</option>
+          </select>
+          <button id="btn-copy-config" class="btn">Copy Hardening Config</button>
+        </div>
+        <p id="hardening-summary" class="muted"></p>
+        <div id="hardening-checklist" class="checklist"></div>
+        <pre id="hardening-config" class="codeblock"></pre>
+      </article>
+    </section>
+
+    <section class="panel" id="panel-reports" role="tabpanel">
+      <article class="card">
+        <h2>Export Incident &amp; Posture Report</h2>
+        <p class="muted">Generate a deterministic offline report of your security posture and detected Bluetooth findings.</p>
+        <div class="btn-row">
+          <button id="btn-export-md" class="btn primary">Download Markdown (.md)</button>
+          <button id="btn-export-json" class="btn">Download JSON (.json)</button>
+        </div>
+        <pre id="report-preview" class="codeblock"></pre>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
