@@ -178,7 +178,7 @@ export function analyzeHciRecords(records = []) {
   };
 }
 
-function encodeBtsnoopFile(packets) {
+function encodeBtsnoop(packets) {
   const totalBytes =
     BTSNOOP_HEADER_LEN +
     packets.reduce((acc, pkt) => acc + RECORD_HEADER_LEN + pkt.data.length, 0);
