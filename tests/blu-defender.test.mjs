@@ -176,6 +176,8 @@ test('hardening: profiles, posture score bounds, and JSON/Markdown report export
 test('PWA & engineering docs integrity: zero-CDN CSP, valid manifest, SW cache, and docs present', async () => {
   const html = await fs.readFile(path.join(ROOT, 'public/index.html'), 'utf8');
   assert.match(html, /Content-Security-Policy/);
+  assert.match(html, /id="cocomo"/);
+  assert.match(html, /COCOMO II\.2000/);
   assert.doesNotMatch(html, /https?:\/\//i);
 
   const manifest = JSON.parse(await fs.readFile(path.join(ROOT, 'public/manifest.webmanifest'), 'utf8'));

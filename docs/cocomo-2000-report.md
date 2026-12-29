@@ -8,16 +8,16 @@ This report applies the **COCOMO II.2000 Post-Architecture Model** to `Mr-Kumar-
 
 | File | Measured SLOC |
 | --- | ---: |
+| `public/app.js` | 519 |
+| `public/core/ble-analyzer.mjs` | 348 |
 | `public/core/threat-db.mjs` | 346 |
-| `public/core/ble-analyzer.mjs` | 331 |
-| `public/app.js` | 327 |
+| `public/styles.css` | 322 |
 | `public/core/btsnoop-parser.mjs` | 210 |
-| `public/styles.css` | 195 |
+| `public/index.html` | 191 |
+| `tests/blu-defender.test.mjs` | 164 |
 | `public/core/hardening.mjs` | 156 |
-| `public/index.html` | 141 |
-| `tests/blu-defender.test.mjs` | 139 |
 | `public/sw.js` | 33 |
-| **Total Measured SLOC** | **1,878 SLOC (`1.8780 KSLOC`)** |
+| **Total Measured SLOC** | **2,289 SLOC (`2.2890 KSLOC`)** |
 
 ## 2. COCOMO II.2000 Parameters
 
@@ -37,9 +37,10 @@ This report applies the **COCOMO II.2000 Post-Architecture Model** to `Mr-Kumar-
 Formulae:
 $$\text{PM} = 2.94 \times (\text{KSLOC})^{1.0256} \times \text{EAF}, \qquad \text{TDEV} = 3.67 \times (\text{PM})^{0.3031}$$
 
-An **Upfront Architecture, Protocol Research & Security Audit Overhead (+20%)** is included for Bluetooth Classic/BLE CVE modeling, binary `btsnoop_hci.log` validation, and zero-CDN CSP verification.
+An **Upfront Architecture, Protocol Research & Security Audit Overhead (+20%)** is included (`152 hrs/PM`, `85 INR = 1 USD`).
 
 | Profile | EAF | Effort (PM) | Schedule (Months) | `$5,000/PM` (+20%) | `$8,500/PM` (+20%) | `$12,000/PM` (+20%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Nominal Human-Only** | `1.0000` | `5.6111` | `6.19` | `$28,055.60` (**`$33,666.72`**) | `$47,694.52` (**`$57,233.42`**) | `$67,333.44` (**`$80,800.12`**) |
-| **Security / Protocol-Analysis** | `1.4286` | `8.0160` | `6.90` | `$40,080.23` (**`$48,096.27`**) | `$68,136.39` (**`$81,763.66`**) | `$96,192.55` (**`$115,431.05`**) |
+| **Nominal Human-Only** | `1.0000` | `6.8739` | `6.58` | `$41,243.10` | `$70,113.27` | `$98,983.44` |
+| **Security / Protocol-Analysis** | `1.4286` | `9.8200` | `7.33` | `$58,919.89` | `$100,163.82` | `$141,407.74` |
+| **AI-Tools Calibrated** | `0.2586` | `1.7776` | `4.37` | `$10,665.47` | `$18,131.29` | `$25,597.12` |

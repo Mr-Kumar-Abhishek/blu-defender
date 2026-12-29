@@ -189,13 +189,35 @@ function runHciBuffer(buffer, label) {
 function initTabs() {
   const tabs = document.querySelectorAll('.tab');
   const panels = document.querySelectorAll('.panel');
-  tabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      tabs.forEach((t) => t.classList.remove('active'));
-      panels.forEach((p) => p.classList.remove('active'));
-      tab.classList.add('active');
-      document.getElementById(`panel-${tab.dataset.tab}`).classList.add('active');
+
+  function activateTab(name, updateHash = true) {
+    const targetTab = document.querySelector(`.tab[data-tab="${name}"]`);
+    const targetPanel = document.getElementById(`panel-${name}`);
+    if (!targetTab || !targetPanel) return;
+    tabs.forEach((t) => {
+      t.classList.remove('active');
+      t.setAttribute('aria-selected', 'false');
     });
+    panels.forEach((p) => p.classList.remove('active'));
+    targetTab.classList.add('active');
+    targetTab.setAttribute('aria-selected', 'true');
+    targetPanel.classList.add('active');
+    if (updateHash && typeof history !== 'undefined' && history.replaceState) {
+      history.replaceState(null, '', name === 'cocomo' ? '#cocomo' : '#');
+    }
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => activateTab(tab.dataset.tab, true));
+  });
+
+  if (window.location.hash === '#cocomo') {
+    activateTab('cocomo', false);
+  }
+  window.addEventListener('hashchange', () => {
+    if (window.location.hash === '#cocomo') {
+      activateTab('cocomo', false);
+    }
   });
 }
 
@@ -467,9 +489,94 @@ function init() {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
+const COCOMO_SLOC_FILES = [
+  ['public/app.js', 519],
+  ['public/core/ble-analyzer.mjs', 348],
+  ['public/core/threat-db.mjs', 346],
+  ['public/styles.css', 322],
+  ['public/core/btsnoop-parser.mjs', 210],
+  ['public/index.html', 191],
+  ['tests/blu-defender.test.mjs', 164],
+  ['public/core/hardening.mjs', 156],
+  ['public/sw.js', 33],
+];
+
+function renderCocomoReport() {
+  const totalSloc = COCOMO_SLOC_FILES.reduce((s, [, n]) => s + n, 0);
+  const ksloc = totalSloc / 1000;
+  const A = 2.94;
+  const E = 1.0256;
+  const C = 3.67;
+  const F = 0.3031;
+
+  document.getElementById('cocomo-sloc').textContent = `${totalSloc.toLocaleString()} SLOC`;
+  document.getElementById('cocomo-ksloc').textContent = `${ksloc.toFixed(4)} KSLOC`;
+
+  const profiles = [
+    ['Nominal Human-Only', 1.0],
+    ['Security / Protocol-Analysis', 1.4286],
+    ['AI-Tools Calibrated', 0.2586],
+  ];
+
+  const matrixBody = document.getElementById('cocomo-matrix-body');
+  matrixBody.textContent = '';
+  for (const [label, eaf] of profiles) {
+    const pm = A * (ksloc ** E) * eaf;
+    const hrs = Math.round(pm * 152);
+    const tdev = C * (pm ** F);
+    const c5 = pm * 5000 * 1.2;
+    const c85 = pm * 8500 * 1.2;
+    const c12 = pm * 12000 * 1.2;
+    const inr = Math.round(c85 * 85);
+
+    if (eaf === 1.0) document.getElementById('cocomo-pm-nom').textContent = `${pm.toFixed(2)} PM`;
+    if (eaf === 1.4286) document.getElementById('cocomo-pm-sec').textContent = `${pm.toFixed(2)} PM`;
+    if (eaf === 0.2586) document.getElementById('cocomo-pm-ai').textContent = `${pm.toFixed(2)} PM`;
+
+    const tr = document.createElement('tr');
+    const cells = [
+      label,
+      eaf.toFixed(4),
+      pm.toFixed(4),
+      hrs.toLocaleString(),
+      tdev.toFixed(2),
+      `$${c5.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `$${c85.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `$${c12.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `₹${inr.toLocaleString()}`,
+    ];
+    for (const text of cells) {
+      const td = document.createElement('td');
+      td.textContent = text;
+      tr.appendChild(td);
+    }
+    matrixBody.appendChild(tr);
+  }
+
+  const slocBody = document.getElementById('cocomo-sloc-body');
+  slocBody.textContent = '';
+  for (const [file, count] of COCOMO_SLOC_FILES) {
+    const tr = document.createElement('tr');
+    const tdFile = document.createElement('td');
+    tdFile.textContent = file;
+    const tdCount = document.createElement('td');
+    tdCount.textContent = String(count);
+    tr.append(tdFile, tdCount);
+    slocBody.appendChild(tr);
+  }
+  const totalTr = document.createElement('tr');
+  const tdTotalLabel = document.createElement('td');
+  tdTotalLabel.textContent = 'Total Measured SLOC';
+  const tdTotalVal = document.createElement('td');
+  tdTotalVal.textContent = `${totalSloc.toLocaleString()} (${ksloc.toFixed(4)} KSLOC)`;
+  totalTr.append(tdTotalLabel, tdTotalVal);
+  slocBody.appendChild(totalTr);
+}
+
   renderAlerts();
   renderThreatMatrix();
   renderHardening();
+  renderCocomoReport();
   updatePosture();
 }
 

@@ -31,6 +31,7 @@
     <button class="tab" data-tab="matrix" role="tab" aria-selected="false">Threat Matrix</button>
     <button class="tab" data-tab="hardening" role="tab" aria-selected="false">OS Hardening</button>
     <button class="tab" data-tab="reports" role="tab" aria-selected="false">Incident Reports</button>
+    <button class="tab" data-tab="cocomo" role="tab" aria-selected="false">COCOMO II.2000</button>
   </nav>
 
   <main class="container">
@@ -144,6 +145,57 @@
           <button id="btn-export-json" class="btn">Download JSON (.json)</button>
         </div>
         <pre id="report-preview" class="codeblock"></pre>
+      </article>
+    </section>
+
+    <section class="panel" id="panel-cocomo" role="tabpanel">
+      <article class="card" id="cocomo">
+        <h2>COCOMO II.2000 Post-Architecture Engineering Report</h2>
+        <p class="muted">
+          Exact measured codebase size (non-empty, non-comment SLOC) with Post-Architecture calibration
+          (<code>A=2.94, B=0.91, C=3.67, D=0.28, E=1.0256, F=0.3031</code>, <code>152 hrs/PM</code>, <code>85 INR = 1 USD</code>).
+        </p>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><span class="kpi-label">Measured SLOC</span><span class="kpi-value" id="cocomo-sloc">--</span></div>
+          <div class="kpi-card"><span class="kpi-label">Size (KSLOC)</span><span class="kpi-value" id="cocomo-ksloc">--</span></div>
+          <div class="kpi-card"><span class="kpi-label">Nominal Effort</span><span class="kpi-value" id="cocomo-pm-nom">--</span></div>
+          <div class="kpi-card"><span class="kpi-label">Security Effort</span><span class="kpi-value" id="cocomo-pm-sec">--</span></div>
+          <div class="kpi-card"><span class="kpi-label">AI-Tools Effort</span><span class="kpi-value" id="cocomo-pm-ai">--</span></div>
+        </div>
+
+        <h3>Effort, Schedule &amp; Compensation Matrix</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Profile</th>
+                <th>EAF</th>
+                <th>Effort (PM)</th>
+                <th>Hours (152h/PM)</th>
+                <th>Schedule (Months)</th>
+                <th>$5,000/PM (+20%)</th>
+                <th>$8,500/PM (+20%)</th>
+                <th>$12,000/PM (+20%)</th>
+                <th>INR ($8,500/PM +20%)</th>
+              </tr>
+            </thead>
+            <tbody id="cocomo-matrix-body"></tbody>
+          </table>
+        </div>
+
+        <h3>Exact Measured SLOC Breakdown</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Measured SLOC</th>
+              </tr>
+            </thead>
+            <tbody id="cocomo-sloc-body"></tbody>
+          </table>
+        </div>
       </article>
     </section>
   </main>
