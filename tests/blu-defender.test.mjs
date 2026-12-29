@@ -13,6 +13,7 @@ import {
 } from '../public/core/threat-db.mjs';
 import {
   COMPANY_IDS,
+  COMMON_OPTIONAL_SERVICES,
   classifyAdvertisement,
   detectAdvertisingFlood,
   auditGattProfile,
@@ -80,6 +81,32 @@ test('ble-analyzer: classifies Apple spam, Swift Pair, Fast Pair, trackers, and 
   const benign = classifyAdvertisement({ rssi: -70, name: 'HeartRate', serviceUuids: ['180d'] });
   assert.equal(benign.classification, 'benign');
   assert.equal(benign.threatId, null);
+});
+
+test('ble-analyzer: handles WebIDL BluetoothManufacturerDataMap-like objects and DataView with byteOffset', () => {
+  const backing = new Uint8Array([0xff, 0xff, 0x0f, 0x05, 0xc1, 0x12, 0x19]);
+  const appleSpamView = new DataView(backing.buffer, 2, 3);
+  const airTagView = new DataView(backing.buffer, 5, 2);
+
+  const webIdlMapSpam = {
+    get(id) {
+      return id === COMPANY_IDS.APPLE ? appleSpamView : undefined;
+    },
+  };
+  const spamCls = classifyAdvertisement({ rssi: -45, manufacturerData: webIdlMapSpam });
+  assert.equal(spamCls.threatId, 'BLE-SPAM-APPLE');
+
+  const webIdlMapAirTag = {
+    get(id) {
+      return id === COMPANY_IDS.APPLE ? airTagView : undefined;
+    },
+  };
+  const tagCls = classifyAdvertisement({ rssi: -55, manufacturerData: webIdlMapAirTag });
+  assert.equal(tagCls.classification, 'tracker-airtag');
+
+  for (const svc of [0x1812, 0x180a, 0x180f, 0xfe59]) {
+    assert.ok(COMMON_OPTIONAL_SERVICES.includes(svc), `Missing optional service 0x${svc.toString(16)}`);
+  }
 });
 
 test('ble-analyzer: detects advertising floods, audits GATT HID, and simulates attacks', () => {

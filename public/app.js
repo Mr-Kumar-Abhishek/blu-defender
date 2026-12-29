@@ -1,5 +1,6 @@
 import { searchThreats } from './core/threat-db.mjs';
 import {
+  COMMON_OPTIONAL_SERVICES,
   classifyAdvertisement,
   detectAdvertisingFlood,
   auditGattProfile,
@@ -200,11 +201,70 @@ function initTabs() {
 
 function initWebBluetooth() {
   const statusEl = document.getElementById('web-bt-status');
+  const diagEl = document.getElementById('web-bt-diag');
+  const scanBtn = document.getElementById('btn-le-scan');
   const hasBt = typeof navigator !== 'undefined' && 'bluetooth' in navigator;
   const hasScan = hasBt && typeof navigator.bluetooth.requestLEScan === 'function';
+  const hasWatchAds = typeof BluetoothDevice !== 'undefined' && 'watchAdvertisements' in BluetoothDevice.prototype;
+
+  let activeScan = null;
+  let scanListenerBound = false;
+  let packetsSeen = 0;
+  const seenDevices = new Map();
+
+  function updateDiag(extra = '') {
+    const parts = [
+      `Secure Context: ${window.isSecureContext ? 'Yes' : 'No (HTTPS/localhost required)'}`,
+      `requestLEScan: ${hasScan ? 'Yes' : 'Disabled'}`,
+      `watchAdvertisements: ${hasWatchAds ? 'Yes' : 'No'}`,
+      `Packets: ${packetsSeen}`,
+      `Devices: ${seenDevices.size}`,
+    ];
+    if (extra) parts.push(extra);
+    diagEl.textContent = parts.join(' · ');
+  }
+
   statusEl.textContent = hasBt
-    ? `Web Bluetooth available (GATT Audit: Yes · LE Advertisement Scan: ${hasScan ? 'Yes' : 'Experimental flag off'}).`
+    ? `Web Bluetooth available (GATT Audit: Yes · LE Advertisement Scan: ${hasScan ? 'Ready' : 'Experimental flag off — enable chrome://flags/#enable-experimental-web-platform-features'}).`
     : 'Web Bluetooth unavailable in this browser; Simulator & HCI Forensics remain 100% active.';
+  updateDiag();
+
+  if (hasBt && typeof navigator.bluetooth.getAvailability === 'function') {
+    navigator.bluetooth.getAvailability().then((available) => {
+      updateDiag(`Adapter: ${available ? 'Available' : 'Unavailable/Off'}`);
+    }).catch(() => {});
+  }
+
+  function handleAdvertisement(ev) {
+    const id = ev.device?.id || 'unknown';
+    const adv = {
+      id,
+      name: ev.device?.name || ev.name || '',
+      rssi: ev.rssi,
+      txPower: ev.txPower,
+      manufacturerData: ev.manufacturerData,
+      serviceUuids: ev.uuids || [],
+      timestamp: Date.now(),
+    };
+    packetsSeen += 1;
+    seenDevices.set(id, adv);
+    state.bleEvents.push(adv);
+    if (state.bleEvents.length > 500) state.bleEvents.shift();
+    updateDiag(activeScan?.active ? 'Scanning…' : '');
+
+    const cls = classifyAdvertisement(adv);
+    if (cls.threatId) {
+      addAlert({
+        threatId: cls.threatId,
+        severity: cls.severity,
+        detail: `[${adv.name || id} · ${adv.rssi ?? '?'} dBm] ${cls.reasons.join('; ')}`,
+      });
+    }
+    const flood = detectAdvertisingFlood(state.bleEvents);
+    if (flood.detected) {
+      addAlert({ threatId: flood.threatId, severity: flood.severity, detail: flood.summary });
+    }
+  }
 
   document.getElementById('btn-gatt-audit').addEventListener('click', async () => {
     if (!hasBt) {
@@ -212,65 +272,108 @@ function initWebBluetooth() {
       return;
     }
     try {
-      const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+      const device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: COMMON_OPTIONAL_SERVICES,
+      });
       const server = await device.gatt.connect();
       const svcs = await server.getPrimaryServices();
       const profile = { deviceName: device.name || device.id, services: [] };
       for (const svc of svcs) {
-        const chars = await svc.getCharacteristics();
-        profile.services.push({
-          uuid: svc.uuid,
-          characteristics: chars.map((c) => ({
-            uuid: c.uuid,
-            properties: c.properties,
-            authenticated: false,
-          })),
-        });
+        try {
+          const chars = await svc.getCharacteristics();
+          profile.services.push({
+            uuid: svc.uuid,
+            characteristics: chars.map((c) => ({
+              uuid: c.uuid,
+              properties: c.properties,
+              authenticated: false,
+            })),
+          });
+        } catch {
+          profile.services.push({ uuid: svc.uuid, characteristics: [] });
+        }
       }
       const audit = auditGattProfile(profile);
       addAlert({
         threatId: audit.findings[0]?.threatId || 'GATT-AUDIT',
         severity: audit.riskLevel,
-        detail: `GATT Audit (${audit.deviceName}): Risk ${audit.riskScore}/100, ${audit.findings.length} finding(s).`,
+        detail: `GATT Audit (${audit.deviceName}, ${profile.services.length} service(s)): Risk ${audit.riskScore}/100, ${audit.findings.length} finding(s).`,
       });
     } catch (err) {
       addAlert({ threatId: 'GATT-AUDIT', severity: 'low', detail: `GATT Audit cancelled/failed: ${err.message}` });
     }
   });
 
-  document.getElementById('btn-le-scan').addEventListener('click', async () => {
+  scanBtn.addEventListener('click', async () => {
+    if (activeScan && activeScan.active) {
+      activeScan.stop();
+      activeScan = null;
+      scanBtn.textContent = 'Start BLE Sentinel Scan';
+      updateDiag('Stopped');
+      return;
+    }
+    if (!window.isSecureContext) {
+      addAlert({ threatId: 'BLE-SCAN', severity: 'low', detail: 'Web Bluetooth requires HTTPS or localhost.' });
+      return;
+    }
     if (!hasScan) {
       addAlert({
         threatId: 'BLE-SCAN',
         severity: 'low',
-        detail: 'Experimental requestLEScan() is unavailable; enable chrome://flags/#enable-experimental-web-platform-features or use Simulator.',
+        detail: 'requestLEScan() is disabled in this browser. Enable chrome://flags/#enable-experimental-web-platform-features in Chrome/Edge, or use "Watch Device Ads" / Simulator.',
       });
       return;
     }
     try {
-      await navigator.bluetooth.requestLEScan({ acceptAllAdvertisements: true });
-      navigator.bluetooth.addEventListener('advertisementreceived', (ev) => {
-        const adv = {
-          id: ev.device?.id || 'unknown',
-          name: ev.device?.name || ev.name || '',
-          rssi: ev.rssi,
-          txPower: ev.txPower,
-          manufacturerData: ev.manufacturerData,
-          serviceUuids: ev.uuids || [],
-          timestamp: Date.now(),
-        };
-        state.bleEvents.push(adv);
-        const cls = classifyAdvertisement(adv);
-        if (cls.threatId) {
-          addAlert({ threatId: cls.threatId, severity: cls.severity, detail: cls.reasons.join('; ') });
-        }
-        const flood = detectAdvertisingFlood(state.bleEvents);
-        if (flood.detected) {
-          addAlert({ threatId: flood.threatId, severity: flood.severity, detail: flood.summary });
-        }
+      if (!scanListenerBound) {
+        navigator.bluetooth.addEventListener('advertisementreceived', handleAdvertisement);
+        scanListenerBound = true;
+      }
+      activeScan = await navigator.bluetooth.requestLEScan({
+        acceptAllAdvertisements: true,
+        keepRepeatedDevices: true,
+      });
+      scanBtn.textContent = 'Stop BLE Sentinel Scan';
+      updateDiag('Scanning…');
+      addAlert({
+        threatId: 'BLE-SCAN',
+        severity: 'low',
+        detail: 'BLE Sentinel Scan active (keepRepeatedDevices: true). Listening for nearby advertisements…',
       });
     } catch (err) {
-      addAlert({ threatId: 'BLE-SCAN', severity: 'low', detail: `LE Scan error: ${err.message}` });
+      const hint = err.name === 'NotAllowedError'
+        ? 'Permission denied or OS Bluetooth/Location permission disabled.'
+        : err.name === 'NotFoundError'
+          ? 'No Bluetooth adapter found or adapter is turned off.'
+          : err.message;
+      addAlert({ threatId: 'BLE-SCAN', severity: 'low', detail: `LE Scan failed (${err.name}): ${hint}` });
+    }
+  });
+
+  document.getElementById('btn-watch-ads').addEventListener('click', async () => {
+    if (!hasBt || !hasWatchAds) {
+      addAlert({
+        threatId: 'BLE-WATCH',
+        severity: 'low',
+        detail: 'device.watchAdvertisements() is unavailable in this browser.',
+      });
+      return;
+    }
+    try {
+      const device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: COMMON_OPTIONAL_SERVICES,
+      });
+      device.addEventListener('advertisementreceived', handleAdvertisement);
+      await device.watchAdvertisements();
+      addAlert({
+        threatId: 'BLE-WATCH',
+        severity: 'low',
+        detail: `Watching advertisements for "${device.name || device.id}".`,
+      });
+    } catch (err) {
+      addAlert({ threatId: 'BLE-WATCH', severity: 'low', detail: `Watch Ads failed: ${err.message}` });
     }
   });
 }

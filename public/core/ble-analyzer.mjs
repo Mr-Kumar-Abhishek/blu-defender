@@ -10,9 +10,27 @@ export const COMPANY_IDS = Object.freeze({
   GOOGLE: 0x00e0,
 });
 
+export const COMMON_OPTIONAL_SERVICES = Object.freeze([
+  0x1800,
+  0x1801,
+  0x180a,
+  0x180d,
+  0x180f,
+  0x1812,
+  0xfe2c,
+  0xfe59,
+  0xfeed,
+  0xfd5a,
+  '8ec90001-f315-4f60-9fb8-838830daea50',
+]);
+
 function toByteArray(input) {
   if (!input) return [];
   if (input instanceof Uint8Array) return Array.from(input);
+  if (ArrayBuffer.isView(input)) {
+    return Array.from(new Uint8Array(input.buffer, input.byteOffset, input.byteLength));
+  }
+  if (input instanceof ArrayBuffer) return Array.from(new Uint8Array(input));
   if (Array.isArray(input)) return input.map((v) => Number(v) & 0xff);
   if (typeof input === 'string') {
     const clean = input.replace(/[^0-9a-fA-F]/g, '');
@@ -39,7 +57,7 @@ function hasServiceUuid(serviceUuids, shortHex) {
 
 function getManufacturerBytes(manufacturerData, companyId) {
   if (!manufacturerData) return [];
-  if (manufacturerData instanceof Map) {
+  if (typeof manufacturerData.get === 'function') {
     return toByteArray(manufacturerData.get(companyId));
   }
   const keyHex = `0x${companyId.toString(16).padStart(4, '0')}`;
