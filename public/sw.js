@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blu-defender-v4';
+const CACHE_NAME = 'blu-defender-v5';
 const ASSETS = [
   './',
   './index.html',

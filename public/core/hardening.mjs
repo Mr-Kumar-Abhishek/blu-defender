@@ -162,13 +162,15 @@ export function exportIncidentReport(state = {}, format = 'markdown') {
     '',
   ];
 
+  const sanitizeCell = (val) => String(val ?? '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
+
   if (findings.length === 0) {
     lines.push('No active Bluetooth security anomalies were recorded.');
   } else {
     lines.push('| Severity | Threat ID | Detail |');
     lines.push('| --- | --- | --- |');
     for (const f of findings) {
-      lines.push(`| ${f.severity || 'info'} | ${f.threatId || 'N/A'} | ${String(f.detail || '').replace(/\|/g, '\\|')} |`);
+      lines.push(`| ${sanitizeCell(f.severity || 'info')} | ${sanitizeCell(f.threatId || 'N/A')} | ${sanitizeCell(f.detail || '')} |`);
     }
   }
 

@@ -6,9 +6,17 @@
 const BTSNOOP_MAGIC = 'btsnoop\0';
 const BTSNOOP_HEADER_LEN = 16;
 const RECORD_HEADER_LEN = 24;
+export const MAX_BTSNOOP_BYTES = 32 * 1024 * 1024;
+export const MAX_BTSNOOP_RECORDS = 200_000;
 
-export function parseBtsnoop(input) {
+export function parseBtsnoop(
+  input,
+  { maxBytes = MAX_BTSNOOP_BYTES, maxRecords = MAX_BTSNOOP_RECORDS } = {},
+) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input || 0);
+  if (bytes.byteLength > maxBytes) {
+    throw new Error(`btsnoop file exceeds maximum allowed size (${maxBytes} bytes).`);
+  }
   if (bytes.byteLength < BTSNOOP_HEADER_LEN) {
     throw new Error(`Invalid btsnoop file: expected at least ${BTSNOOP_HEADER_LEN} bytes.`);
   }
@@ -31,6 +39,9 @@ export function parseBtsnoop(input) {
   const records = [];
   let offset = BTSNOOP_HEADER_LEN;
   while (offset + RECORD_HEADER_LEN <= bytes.byteLength) {
+    if (records.length >= maxRecords) {
+      throw new Error(`btsnoop file exceeds maximum record limit (${maxRecords}).`);
+    }
     const origLen = view.getUint32(offset, false);
     const inclLen = view.getUint32(offset + 4, false);
     const flags = view.getUint32(offset + 8, false);
@@ -42,11 +53,11 @@ export function parseBtsnoop(input) {
       throw new Error(`Truncated btsnoop record at offset ${offset}.`);
     }
 
-    const payload = bytes.slice(offset, offset + inclLen);
+    const payload = bytes.subarray(offset, offset + inclLen);
     offset += inclLen;
 
     const hciType = datalink === 1002 && payload.length > 0 ? payload[0] : null;
-    const hciBody = datalink === 1002 && payload.length > 0 ? payload.slice(1) : payload;
+    const hciBody = datalink === 1002 && payload.length > 0 ? payload.subarray(1) : payload;
 
     records.push({
       index: records.length,

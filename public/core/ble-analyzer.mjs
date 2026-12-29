@@ -205,16 +205,24 @@ export function detectAdvertisingFlood(
   let maxWindowCount = 0;
   let maxUniqueSenders = 0;
   let left = 0;
+  const senderCounts = new Map();
 
   for (let right = 0; right < sorted.length; right += 1) {
+    const rightKey = sorted[right].id || sorted[right].address || `anon-${right}`;
+    senderCounts.set(rightKey, (senderCounts.get(rightKey) || 0) + 1);
+
     const rightTs = sorted[right].timestamp || 0;
     while (rightTs - (sorted[left].timestamp || 0) > windowMs) {
+      const leftKey = sorted[left].id || sorted[left].address || `anon-${left}`;
+      const nextCount = (senderCounts.get(leftKey) || 1) - 1;
+      if (nextCount <= 0) senderCounts.delete(leftKey);
+      else senderCounts.set(leftKey, nextCount);
       left += 1;
     }
-    const slice = sorted.slice(left, right + 1);
-    const uniqueCount = new Set(slice.map((e) => e.id || e.address || `anon-${left}`)).size;
-    if (slice.length > maxWindowCount) maxWindowCount = slice.length;
-    if (uniqueCount > maxUniqueSenders) maxUniqueSenders = uniqueCount;
+
+    const windowCount = right - left + 1;
+    if (windowCount > maxWindowCount) maxWindowCount = windowCount;
+    if (senderCounts.size > maxUniqueSenders) maxUniqueSenders = senderCounts.size;
   }
 
   const ratePerSec = Number((maxWindowCount / (windowMs / 1000)).toFixed(2));

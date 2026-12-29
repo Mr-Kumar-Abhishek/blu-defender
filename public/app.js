@@ -7,6 +7,7 @@ import {
   generateSimulatedAttack,
 } from './core/ble-analyzer.mjs';
 import {
+  MAX_BTSNOOP_BYTES,
   parseBtsnoop,
   analyzeHciRecords,
   buildSyntheticBtsnoop,
@@ -29,7 +30,8 @@ const state = {
 function loadChecklist() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
   } catch {
     return [];
   }
@@ -48,6 +50,9 @@ function addAlert(alert) {
     ...alert,
     timestamp: new Date().toISOString(),
   });
+  if (state.alerts.length > 200) {
+    state.alerts.length = 200;
+  }
   renderAlerts();
   updatePosture();
 }
@@ -269,6 +274,9 @@ function initWebBluetooth() {
       timestamp: Date.now(),
     };
     packetsSeen += 1;
+    if (seenDevices.size >= 1000 && !seenDevices.has(id)) {
+      seenDevices.delete(seenDevices.keys().next().value);
+    }
     seenDevices.set(id, adv);
     state.bleEvents.push(adv);
     if (state.bleEvents.length > 500) state.bleEvents.shift();
@@ -445,6 +453,11 @@ function init() {
   document.getElementById('btsnoop-file').addEventListener('change', async (ev) => {
     const file = ev.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_BTSNOOP_BYTES) {
+      document.getElementById('hci-summary').textContent =
+        `File too large (${file.size} bytes): max supported size is ${MAX_BTSNOOP_BYTES} bytes.`;
+      return;
+    }
     runHciBuffer(await file.arrayBuffer(), file.name);
   });
 

@@ -145,6 +145,8 @@ test('btsnoop-parser: detects KNOB, unauthenticated HID injection, HCI flood, an
   assert.equal(clean.findings.length, 0);
 
   assert.throws(() => parseBtsnoop(new Uint8Array([1, 2, 3, 4])), /Invalid btsnoop/);
+  assert.throws(() => parseBtsnoop(buildSyntheticBtsnoop('clean'), { maxBytes: 10 }), /maximum allowed size/);
+  assert.throws(() => parseBtsnoop(buildSyntheticBtsnoop('clean'), { maxRecords: 1 }), /maximum record limit/);
 });
 
 test('hardening: profiles, posture score bounds, and JSON/Markdown report export', () => {
@@ -165,9 +167,14 @@ test('hardening: profiles, posture score bounds, and JSON/Markdown report export
   assert.ok(degraded.score >= 0 && degraded.score <= 100);
   assert.equal(degraded.grade, 'F');
 
-  const md = exportIncidentReport({ platform: 'linux', findings: [{ severity: 'critical', threatId: 'KNOB', detail: 'Key size 1' }] }, 'markdown');
+  const md = exportIncidentReport({
+    platform: 'linux',
+    findings: [{ severity: 'critical', threatId: 'KNOB', detail: 'Key size 1\n| injected | row' }],
+  }, 'markdown');
   assert.match(md, /# Blu-Defender Incident & Posture Report/);
   assert.match(md, /KNOB/);
+  assert.doesNotMatch(md, /Key size 1\n/);
+  assert.match(md, /\\\| injected \\\| row/);
 
   const json = JSON.parse(exportIncidentReport({ platform: 'linux', findings: [] }, 'json'));
   assert.equal(json.tool, 'Blu-Defender PWA');
